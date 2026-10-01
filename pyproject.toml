@@ -1,13 +1,15 @@
 [project]
 name = "vaccine"
 version = "0.1.0"
-description = "Add your description here"
+description = "accine is the final project of the specialized 42 Piscine Cybersecurity"
 readme = "README.md"
 authors = [
     { name = "ndahib", email = "dahibnassima64@gmail.com" }
 ]
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "rich-argparse>=1.8.0",
+]
 
 [project.scripts]
 vaccine = "vaccine:main"
