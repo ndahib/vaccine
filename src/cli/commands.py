@@ -18,6 +18,6 @@ def vaccine_scanner(url, output, method="GET"):
         None
     """
     url_parser = URLParser(url)
-    url_components = url_parser.vaccine_parser(url)
+    url_components = url_parser.vaccine_parser()
     print("Parsed URL Components:", url_components)
 
