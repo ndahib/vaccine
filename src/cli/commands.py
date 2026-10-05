@@ -1,6 +1,6 @@
 from urllib.parse import urlparse
 from core.parser import URLParser
-
+from core.requester import Requester
 def vaccine_scanner(url, output, method="GET"):
     """
     Scans a web application URL for SQL injection vulnerabilities.
@@ -19,5 +19,9 @@ def vaccine_scanner(url, output, method="GET"):
     """
     url_parser = URLParser(url)
     url_components = url_parser.vaccine_parser()
-    print("Parsed URL Components:", url_components)
+    print(f"Parsed URL Components: {url_components}")
+    requester = Requester(url_components, method=method)
+    print("--> Starting sending request to the target URL...")
+    response = requester.send_request()
+    print("response:", response)
 
