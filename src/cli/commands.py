@@ -1,6 +1,9 @@
-from urllib.parse import urlparse
 from core.parser import URLParser
-from core.requester import Requester
+from core.requester import HttpRequest
+from config import TERMINAL_COLORS as COLOR
+from utils.exceptions import ErrorException
+
+
 def vaccine_scanner(url, output, method="GET"):
     """
     Scans a web application URL for SQL injection vulnerabilities.
@@ -20,8 +23,13 @@ def vaccine_scanner(url, output, method="GET"):
     url_parser = URLParser(url)
     url_components = url_parser.vaccine_parser()
     print(f"Parsed URL Components: {url_components}")
-    requester = Requester(url_components, method=method)
+    requester = HttpRequest(url_components, method=method)
     print("--> Starting sending request to the target URL...")
-    response = requester.send_request()
-    print("response:", response)
 
+    try:
+        response = requester.send_request()
+        print("response:", response)
+    except ErrorException as e:
+        print(f"{COLOR['ERROR']}{e.error_message}{COLOR['RESET']}")
+    except Exception as e:
+        print(f"{COLOR['ERROR']}{e}")

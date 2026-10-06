@@ -1,5 +1,5 @@
 from urllib.parse import urlparse, unquote_plus
-import uuid
+
 
 class URLParser:
     def __init__(self, url: str):
@@ -21,8 +21,8 @@ class URLParser:
                 key, value = i, None
             if key:
                 self.query_params.append(
-                    (unquote_plus(key), unquote_plus(value) if value is not None else None))
-
+                    (unquote_plus(key), unquote_plus(value)
+                        if value is not None else None))
 
     def vaccine_parser(self):
         """
@@ -31,7 +31,7 @@ class URLParser:
         Returns:
             dict: A dictionary containing the parsed URL components.
         """
-        
+
         self.__parse_query_params(self.parsed_url.query)
 
         return {

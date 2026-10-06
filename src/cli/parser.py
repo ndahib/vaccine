@@ -1,6 +1,7 @@
 from argparse import ArgumentParser, Namespace
 from rich_argparse import RichHelpFormatter
 
+
 def parse_arguments() -> Namespace:
     """
     Parse command-line arguments for the vaccine scanner.
@@ -10,7 +11,7 @@ def parse_arguments() -> Namespace:
     parser: ArgumentParser = ArgumentParser(
         description="Vaccine: A SQL Injection Scanner",
         formatter_class=RichHelpFormatter
-    ) 
+    )
 
     parser.add_argument(
         "url",
