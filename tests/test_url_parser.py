@@ -1,6 +1,5 @@
 import unittest
-
-from core.parser import URLParser
+from vaccine.core.parser import URLParser
 
 
 class TestURLParser(unittest.TestCase):

@@ -1,7 +1,7 @@
-from core.parser import URLParser
-from core.requester import HttpRequest
-from config import TERMINAL_COLORS as COLOR
-from utils.exceptions import ErrorException
+from vaccine.core.parser import URLParser
+from vaccine.core.http_client import HttpRequest
+from vaccine.config import TERMINAL_COLORS as COLOR
+from vaccine.utils.exceptions import ErrorException
 
 
 def vaccine_scanner(url, output, method="GET"):
@@ -24,12 +24,12 @@ def vaccine_scanner(url, output, method="GET"):
     url_components = url_parser.vaccine_parser()
     print(f"Parsed URL Components: {url_components}")
     requester = HttpRequest(url_components, method=method)
-    print("--> Starting sending request to the target URL...")
+    print(f"{COLOR['INFO']} + Starting sending request to the target URL... + {COLOR['RESET']}")
 
     try:
         response = requester.send_request()
         print("response:", response)
     except ErrorException as e:
-        print(f"{COLOR['ERROR']}{e.error_message}{COLOR['RESET']}")
+        print(f"{COLOR['ERROR']}{str(e)}{COLOR['RESET']}")
     except Exception as e:
-        print(f"{COLOR['ERROR']}{e}")
+        print(f"{COLOR['ERROR']} {str(e)}")

@@ -41,4 +41,5 @@ class URLParser:
             "path": self.parsed_url.path,
             "params": self.parsed_url.params,
             "query": self.query_params,
+            "fragment": self.parsed_url.fragment
         }

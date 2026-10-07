@@ -1,2 +1,1 @@
-def main() -> None:
-    print("Hello from vaccine!")
+from vaccine.cli.app import main

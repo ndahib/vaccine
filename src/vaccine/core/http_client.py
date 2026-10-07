@@ -1,13 +1,8 @@
 import requests
 from requests.exceptions import ConnectionError,  InvalidURL, TooManyRedirects, Timeout
-from config import SUPPORTED_METHODS, TERMINAL_COLORS as COLOR, METHODS_WITH_BODY
-
-class ErrorException(Exception):
-    erro_message ="An unexpected error occurred"
-
-    def __init__(self, e, message=error_message):
-        self.error_message = message
-
+from vaccine.config import SUPPORTED_METHODS, METHODS_WITH_BODY
+from urllib.parse import urlunsplit, quote_plus
+from vaccine.utils.exceptions import ErrorException
     
 
 class HttpResponse:
@@ -31,7 +26,7 @@ class HttpRequest:
         self.params = url_components.get('params', '')
         self.method = method
         self.query = url_components.get('query', [])
-        self.fragement = url_components.get('fragement', '')
+        self.fragment = url_components.get('fragment', '')
         self.data = data
     
     def __build_url(self):
@@ -41,8 +36,8 @@ class HttpRequest:
         Returns:
             str: The constructed  URL
         """
-        netloc = f"{self.scheme}://{self.hostname}:{self.port}" if self.port else  f"{self.scheme}://{self.hostname}
-            query_parts = []
+        netloc = f"{self.hostname}:{self.port}" if self.port else f"{self.hostname}"
+        query_parts = []
         if self.query:
             for key, value in self.query:
                 encoded_key = quote_plus(str(key))
@@ -52,7 +47,7 @@ class HttpRequest:
                     query_parts.append(f"{encoded_key}={quote_plus(str(value))}")
         
         query_str = "&".join(query_parts)
-        full_url = urlunsplit(netloc, self.path, query_str, self.fragment)
+        return urlunsplit((self.scheme, netloc, self.path, query_str, self.fragment))
 
 
     def send_request(self):
@@ -60,17 +55,17 @@ class HttpRequest:
         Sends an HTTP request to the constructed URL using the specified method.
 
         Returns:
-            HttpRequest object that conains the elements 
+            HttpResponse object that conains the elements 
         """
         method = self.method.upper()
         if method not in SUPPORTED_METHODS:
             raise ValueError(f"Unsupported HTTP method: {self.method}. Supported methods are: {SUPPORTED_METHODS}")
         if method in METHODS_WITH_BODY and not self.data:
-            raise ErrorException(f"Missing payload: {METHODS_WITH_BODY} require a json payload as body.")
+            raise ErrorException(f"Missing payload: {METHODS_WITH_BODY} require a payload as body.")
 
-        self.url = build_url()
+        url = self.__build_url()
         try:
-            response = requests.request(self.method, self.url, data=self.data, timeout = 10)
+            response = requests.request(method, url, data=self.data, timeout = 10)
             return HttpResponse(response)
 
         except ConnectionError:
@@ -81,9 +76,4 @@ class HttpRequest:
             raise ErrorException(f"Too many redirects. The URL may be redirecting in a loop.")
         except Timeout:
             raise ErrorException(f"The request timed out. The server may be taking too long to respond.")
-        except Exception as e:
-            raise ErrorException(f"An unexpected error occurred: {e}")
-        return HttpResponse()
-
-
     

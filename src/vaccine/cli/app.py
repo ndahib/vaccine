@@ -1,6 +1,6 @@
-from config import TERMINAL_COLORS as COLOR, HEADER
-from cli.parser import parse_arguments
-from cli.commands import vaccine_scanner
+from vaccine.config import TERMINAL_COLORS as COLOR, HEADER
+from vaccine.cli.parser import parse_arguments
+from vaccine.cli.commands import vaccine_scanner
 
 def main() -> None:
     """
