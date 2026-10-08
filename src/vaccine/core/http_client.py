@@ -65,7 +65,7 @@ class HttpRequest:
 
         url = self.__build_url()
         try:
-            response = requests.request(method, url, data=self.data, timeout = 10)
+            response = requests.request(method, url=url, data=self.data, timeout = 10)
             return HttpResponse(response)
 
         except ConnectionError:
