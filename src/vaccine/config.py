@@ -9,6 +9,7 @@ from importlib.metadata import version
 # Global configuration variables :
 SUPPORTED_METHODS	: list[str] = ["GET", "POST"]
 METHODS_WITH_BODY   : list[str] = ["POST"]
+SELECTED_HEADER     : list[str] = ["Location", "Content-Type", "Content-Encoding"]
 # terminal colors :
 TERMINAL_COLORS	: dict[str, str] = {
     "INFO"		: "\033[38;5;44m",      # sky blue

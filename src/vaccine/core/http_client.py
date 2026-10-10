@@ -7,14 +7,14 @@ from vaccine.utils.exceptions import ErrorException
 
 class HttpResponse:
     def __init__(self, response):
-        self.response_status_code = response.status_code
+        self.status_code = response.status_code
         self.response_content = response.content
         self.headers = response.headers
         self.elapsed_time = response.elapsed.total_seconds()
         self.body_length = len(response.content)
 
     def __repr__(self):
-        return (f"<HttpResponse status={self.response_status_code} "
+        return (f"<HttpResponse status={self.status_code} "
                 f"length={self.body_length} time={self.elapsed_time}>")
 
 class HttpRequest:
