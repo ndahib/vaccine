@@ -28,7 +28,8 @@ def vaccine_scanner(url, output, method="GET"):
     try:
         response = requester.send_request()
         print("response:", response)
-        # baseline_fingerprint = FingerPrint(response)
+        baseline_fingerprint = FingerPrint(response)
+        print("--->the fingerprint of baseline :: -->", baseline_fingerprint)
     except ErrorException as e:
         print(f"{COLOR['ERROR']}{str(e)}{COLOR['RESET']}")
     except Exception as e:

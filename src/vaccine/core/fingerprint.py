@@ -1,11 +1,13 @@
 from vaccine.core.http_client import HttpResponse
-from vaccine.config import SELECTED_HEADER
+from vaccine.config import SELECTED_HEADERS
 from hashlib import sha256
 import json
 from bs4 import BeautifulSoup
 import re
+from typing import Optional , Any
+import xml.etree.ElementTree as ET
 
-class   NormalisationEngine:
+class   NormalizationEngine:
 
     # ==========================================
     # 1. DEFINE KNOWN PATTERNS & REGEXES
@@ -24,24 +26,24 @@ class   NormalisationEngine:
         "session-token": "SESSION_ID"
     }
 
-    mime_type = ["json", "xml", "html"]
+    mime_types = ["json", "xml", "html"]
 
     def __init__(self, body, content_type_header):
         self.body = body
         self.mime_type = (content_type_header.split('/'))[1].lower()
-        print("-->", mime_type)
-        if self.mime_type not in mime_type:
+        print("-->",self.mime_type,"<--")
+        if self.mime_type not in self.mime_types:
             print("Content type not implmented yet") # TODO: print in logger later
             pass
 
     # ==========================================
     # 1. XML PROCESSOR
     # ==========================================
-    def _should_normalize(identifier: str, value: str) -> Optional[str]:
+    def _should_normalize(self, identifier: str, value: str) -> Optional[str]:
         """Helper to check if a value matches a safe rule pattern."""
-        if identifier in SAFE_RULES:
-            pattern_name = SAFE_RULES[identifier]
-            pattern = KNOWN_PATTERNS.get(pattern_name)
+        if identifier in self.SAFE_RULES:
+            pattern_name = self.SAFE_RULES[identifier]
+            pattern = self.KNOWN_PATTERNS.get(pattern_name)
             if pattern and isinstance(value, str) and pattern.match(value.strip()):
                 return f"[NORMALIZED_{pattern_name}]"
         return None
@@ -71,7 +73,7 @@ class   NormalisationEngine:
     # ==========================================
     # 1. JSON PROCESSOR
     # ==========================================
-    def json_processor(self) -> str:
+    def _json_processor(self) -> str:
         try:
             data = json.loads(self.body)
             normalized_data = self._json_traverse_and_normalize(data)
@@ -84,18 +86,18 @@ class   NormalisationEngine:
         if isinstance(data, dict):
             new_dict = {}
             for key, value in data.items():
-                if key in self.rules:
-                    pattern_name = self.rules[key]
-                    pattern = self.patterns.get(pattern_name)
+                if key in self.SAFE_RULES.keys():
+                    pattern_name = self.SAFE_RULES[key]
+                    pattern = self.KNOWN_PATTERNS.get(pattern_name)
                     
                     if pattern and isinstance(value, str) and pattern.match(value):
                         new_dict[key] = f"[NORMALIZED_{pattern_name}]"
                         continue
-                new_dict[key] = self._traverse_and_normalize(value)
+                new_dict[key] = self._json_traverse_and_normalize(value)
             return new_dict
             
         elif isinstance(data, list):
-            return [self._traverse_and_normalize(item) for item in data]
+            return [self._json_traverse_and_normalize(item) for item in data]
         
         return data
 
@@ -103,11 +105,11 @@ class   NormalisationEngine:
     # 1. HTML PROCESSOR
     # ==========================================
    
-    def _html_process(self) -> str:
+    def _html_processor(self) -> str:
         try:
             soup = BeautifulSoup(self.body, "html.parser")
             
-            for identifier in SAFE_RULES.keys():
+            for identifier in self.SAFE_RULES.keys():
                 elements = soup.find_all(attrs={"id": identifier}) + \
                            soup.find_all(attrs={"class": identifier}) + \
                            soup.find_all(attrs={"name": identifier})
@@ -122,12 +124,13 @@ class   NormalisationEngine:
                 for attr in list(el.attrs.keys()):
                     val = el.attrs[attr]
                     val_str = " ".join(val) if isinstance(val, list) else str(val)
-                    norm_val = _should_normalize(attr, val_str)
+                    norm_val = self._should_normalize(attr, val_str)
                     if norm_val:
                         el.attrs[attr] = norm_val
 
             return soup.encode(formatter="minimal").decode("utf-8")
-        except Exception:
+        except Exception as e:
+            print("-->", {e})
             print("Error while parins the html body_data") #TODO: write later in logger 
             return self.body  # Conservative Fallback   
     
@@ -136,34 +139,39 @@ class   NormalisationEngine:
         # TODO: add docstrings later 
         """
         if self.mime_type == "json":
-            return self._json_processor.process(body)
+            return self._json_processor()
         elif self.mime_type ==  "xml":
-            return self._xml_processor.process(body)
+            return self._xml_processor()
         elif self.mime_type == "html":
-            return self._html_processor.process(body)
+            return self._html_processor()
         
         return self.body
 
 
 class   FingerPrint:
-    
+
+    def __repr__(self):
+        return (f"{self.status_code} + {self.body_length} + {self.body_hash} + {self.headers} + {self.elapsed_time}")
     def __init__(self, response: HttpResponse):
         self.status_code = response.status_code
         self.body_length = response.body_length
-        self.body
-        self.body_hash = None # to implement hash function later with normalized body
-        self.headers = {selected_header: (response.headers[selected_header]).lower() for selected_header in SELECTED_HEADERS}
+        self.body = response.response_content
+        self.headers = {
+            selected_header: response.headers[selected_header].lower() 
+            for selected_header in SELECTED_HEADERS 
+            if selected_header in response.headers
+        }
+        self.body_hash = self._get_hashed_body()
         self.elapsed_time = response.elapsed_time
 
-    
-    def _get_normalized_body(self, body):
-        if not self.response.headers["Content-Type"]:
+    def _get_normalized_body(self):
+        if not self.headers.get("Content-Type"):
             content_type = "text/html"
         else:
-            content_type = self.response.headers["Content-Type"]
-        engine = NormalizationEngine(self.body, content_type)
+            content_type = self.headers.get("Content-Type").split(";")[0]
+        engine = NormalizationEngine(self.body, content_type.strip())
         return engine.normalize()
     
     def _get_hashed_body(self):
-        return sha256(_get_normalized_body().encode('utf-8')).hexdigest()
+        return sha256((self._get_normalized_body()).encode('utf-8')).hexdigest()
 
