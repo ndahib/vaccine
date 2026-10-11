@@ -59,12 +59,12 @@ class   NormalizationEngine:
 
     def _xml_traverse_and_normalize(self, element: ET.Element):
         if element.text and not list(element):
-            norm_val = _should_normalize(element.tag, element.text)
+            norm_val = self._should_normalize(element.tag, element.text)
             if norm_val:
                 element.text = norm_val
 
         for attr_name, attr_val in list(element.attrib.items()):
-            norm_val = _should_normalize(attr_name, attr_val)
+            norm_val = self._should_normalize(attr_name, attr_val)
             if norm_val:
                 element.attrib[attr_name] = norm_val
         for child in element:
@@ -116,7 +116,7 @@ class   NormalizationEngine:
                 
                 for el in elements:
                     if el.string:
-                        norm_val = _should_normalize(identifier, el.string)
+                        norm_val = self._should_normalize(identifier, el.string)
                         if norm_val:
                             el.string = norm_val
             
