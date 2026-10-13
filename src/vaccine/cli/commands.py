@@ -3,6 +3,7 @@ from vaccine.core.http_client import HttpRequest
 from vaccine.config import TERMINAL_COLORS as COLOR
 from vaccine.utils.exceptions import ErrorException
 from vaccine.core.fingerprint import FingerPrint
+from vaccine.core.comparator import Comparator
 
 def vaccine_scanner(url, output, method="GET"):
     """
@@ -25,6 +26,8 @@ def vaccine_scanner(url, output, method="GET"):
     print(f"Parsed URL Components: {url_components}")
     requester = HttpRequest(url_components, method=method)
     print(f"{COLOR['INFO']} + Starting sending request to the target URL... + {COLOR['RESET']}")
+
+    # creating probe 
     try:
         response = requester.send_request()
         print("response:", response)
