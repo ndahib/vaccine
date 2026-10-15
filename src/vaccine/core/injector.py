@@ -16,7 +16,11 @@ def replace_parameter(parsed_url: dict, parameter_name: str, new_value: str) -> 
     if not parameter_exists:
         raise KeyError(f"The parameter '{parameter_name}' was not found in the URL query.")
     
-    new_parsed_url = copy.deepcopy(parsed_url)
+    new_parsed_url = dict(parsed_url)
+    new_parsed_url["query"] = [
+        (k, new_value) if k == parameter_name else (k, v)
+        for k, v in parsed_url["query"]
+    ]
     
     updated_query = []
     for key, value in new_parsed_url["query"]:

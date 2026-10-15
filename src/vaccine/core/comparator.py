@@ -1,19 +1,6 @@
 from vaccine.core.fingerprint import FingerPrint
-from dataclasses import dataclass, field
-from enum import Enum
-from typing import List, Optional
-
-class Outcomes(Enum):
-    SAME = "same"
-    UNCERTAIN = "uncertain"
-    DIFFERENT = "different"
-
-@dataclass
-class ComparisonResult:
-    outcome: Outcomes
-    baseline_fp: Optional[FingerPrint]
-    probe_fp: Optional[FingerPrint]
-    observed_differences: List[str] = field(default_factory=list)
+from typing import Optional
+from vaccine.utils.common import Outcomes, ComparisonResult
 
 def comparator(baseline_fp: Optional[FingerPrint], probe_fp: Optional[FingerPrint]) -> ComparisonResult:
     """The comparator measures differences. It must not independently declare a website vulnerable.
