@@ -1,28 +1,17 @@
-from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Generator, List, Tuple
+from typing import Generator, List, Tuple, Callable
 from vaccine.core.injector import replace_parameter
 from vaccine.utils.common import Outcomes, ComparisonResult
 from vaccine.core.http_client import HttpRequest
 from vaccine.core.fingerprint import FingerPrint
 from vaccine.core.comparator import comparator
+from vaccine.utils.exceptions import ErrorException
 
 @dataclass
 class PayloadPair:
     """Structured data container for payloads to avoid raw string parsing later."""
     true_payload: str
     false_payload: str
-
-@dataclass
-class Finding:
-    """
-    A Finding dataclass describing the parameter, the exact payloads,
-    the evidence (ComparisonResult), and the technique name.
-    """
-    parameter: str
-    payloads: PayloadPair | None
-    evidence: ComparisonResult | None
-    technique_name: str
 
 
 class BooleanRequestBuilder:
@@ -42,9 +31,7 @@ class BooleanRequestBuilder:
         self.parsed_url = parsed_url
 
     def get_original_value(self, parameter_name: str) -> str:
-        """
-        Extracts the target parameter value from the parsed URL query tuple structure.
-        """
+        """Extracts the target parameter value from the parsed URL query tuple structure."""
         query_list: List[Tuple[str, str]] = self.parsed_url.get("query", [])
         for key, value in query_list:
             if key == parameter_name:
@@ -52,10 +39,7 @@ class BooleanRequestBuilder:
         return ""
 
     def build_request(self, parameter_name: str) -> Generator[dict, None, None]:
-        """
-        Yields fully built request dictionaries for both conditions.
-        Removes loops closures and lambdas to prevent reference bugs.
-        """
+        """Yields fully built request dictionaries for both conditions."""
         original_value = self.get_original_value(parameter_name)
 
         for template in self.TEMPLATES:
@@ -74,72 +58,91 @@ class BooleanRequestBuilder:
             }
 
 
-class RequestFactory(ABC):
-    techniques = {
-        "boolean": BooleanRequestBuilder,
-    }
-
-    @staticmethod
-    def create_request_builder(technique: str, parsed_url: dict) -> BooleanRequestBuilder:
-        """Instantiates and returns the request builder class for the chosen SQLi technique."""
-        builder_class = RequestFactory.techniques.get(technique)
-        if not builder_class:
-            raise ValueError("Unknown technique, maybe not implemented yet!")
-        return builder_class(parsed_url)
+def default_sender(parsed_url: dict, method: str):
+    """Production default transport agent execution wrapper."""
+    req = HttpRequest(parsed_url, method)
+    return req.send_request()
 
 
-def run_boolean(target_url: dict, parameter_name: str, method="GET") -> Finding:
+
+@dataclass
+class PayloadPair:
+    """Structured data container for payloads to avoid raw string parsing later."""
+    true_payload: str
+    false_payload: str
+
+@dataclass
+class BooleanEvidence:
+    """Preserves full context of the three-way comparison for downstream diagnosis."""
+    true_vs_baseline: ComparisonResult
+    false_vs_baseline: ComparisonResult
+    true_vs_false: ComparisonResult
+
+@dataclass
+class Finding:
+    """Describes the target parameter, exact payloads, multi-gate evidence, and error telemetry."""
+    parameter: str
+    payloads: PayloadPair | None
+    evidence: BooleanEvidence | None
+    technique_name: str
+    error: str | None = None
+
+def run_boolean(target_url: dict, parameter_name: str, method="GET", send_fn: Callable = default_sender) -> Finding:
     """
-    Boolean-based SQL injection detection with true-first syntax filtering.
+    Boolean-based SQL injection detection isolating True vs False outcomes directly.
     
-    Rule:
-        For a given parameter, send a TRUE condition probe first. If it behaves 
-        identically to the baseline page, fire the FALSE condition probe. If the 
-        False response differs from the True response, the site is injectable.
+    Strict Three-Way Verification Rule:
+    1. True probe MUST structurally match the baseline (proves no blind parameter reflection noise).
+    2. False probe MUST structurally differ from the baseline (proves page state modification).
+    3. True probe MUST structurally differ from the False probe (proves delta isn't transitivity noise).
     """
-    builder = RequestFactory.create_request_builder("boolean", target_url)
+    builder = BooleanRequestBuilder(target_url)
     
     try:
-        baseline_request = HttpRequest(target_url, method)
-        baseline_response = baseline_request.send_request()
+        baseline_response = send_fn(target_url, method)
         baseline_fp = FingerPrint(baseline_response)
-    except Exception:
-        return Finding(parameter_name, None, None, "boolean")
-        
-    last_comparison_result = None
-
+    except ErrorException:
+        return Finding(
+            parameter=parameter_name, 
+            payloads=None, 
+            evidence=None, 
+            technique_name="boolean", 
+            error="baseline_failed"
+        )
+    
     for probe in builder.build_request(parameter_name):
         try:
-            true_requester = HttpRequest(probe["true_request"], method)
-            res_true = true_requester.send_request()
+            res_true = send_fn(probe["true_request"], method)
             res_true_fp = FingerPrint(res_true)
             
-            true_baseline_comparison = comparator(res_true_fp, baseline_fp)
-            
-            if true_baseline_comparison.outcome != Outcomes.SAME:
-                continue 
-                
-            false_requester = HttpRequest(probe["false_request"], method) 
-            res_false = false_requester.send_request()
+            res_false = send_fn(probe["false_request"], method)
             res_false_fp = FingerPrint(res_false)
             
-            last_comparison_result = comparator(res_false_fp, res_true_fp)
+            true_vs_baseline = comparator(res_true_fp, baseline_fp)
+            false_vs_baseline = comparator(res_false_fp, baseline_fp)
             
-            if last_comparison_result.outcome == Outcomes.DIFFERENT:
+            true_vs_false = comparator(res_true_fp, res_false_fp)
+            
+
+            if (true_vs_baseline.outcome == Outcomes.SAME and 
+                false_vs_baseline.outcome == Outcomes.DIFFERENT and
+                true_vs_false.outcome == Outcomes.DIFFERENT):
+                
+                evidence_pack = BooleanEvidence(
+                    true_vs_baseline=true_vs_baseline,
+                    false_vs_baseline=false_vs_baseline,
+                    true_vs_false=true_vs_false
+                )
+                
                 return Finding(
-                    parameter=parameter_name, 
-                    payloads=PayloadPair(true_payload=probe["true_val"], false_payload=probe["false_val"]), 
-                    evidence=last_comparison_result, 
+                    parameter=parameter_name,
+                    payloads=PayloadPair(true_payload=probe["true_val"], false_payload=probe["false_val"]),
+                    evidence=evidence_pack,
                     technique_name="boolean"
                 )
                 
-        except Exception:
-            # write in logger later 
+        except ErrorException:
+            # TODO : logger
             continue
-    
-    return Finding(
-        parameter=parameter_name, 
-        payloads=None, 
-        evidence=last_comparison_result, 
-        technique_name="boolean"
-    )
+            
+    return Finding(parameter=parameter_name, payloads=None, evidence=None, technique_name="boolean")
