@@ -87,6 +87,15 @@ class Finding:
     technique_name: str
     error: str | None = None
 
+# =============================================================================
+# Helper Function
+# =============================================================================
+def get_query_val(url_parsed, parameter_name):
+    query_list = url_parsed.get('query', [])
+    query_dict = dict(query_list)
+    return query_dict.get(parameter_name)
+
+
 def run_boolean(target_url: dict, parameter_name: str, method="GET", send_fn: Callable = default_sender) -> Finding:
     """
     Boolean-based SQL injection detection isolating True vs False outcomes directly.
@@ -100,7 +109,7 @@ def run_boolean(target_url: dict, parameter_name: str, method="GET", send_fn: Ca
     
     try:
         baseline_response = send_fn(target_url, method)
-        baseline_fp = FingerPrint(baseline_response)
+        baseline_fp = FingerPrint(baseline_response, strip_payload=get_query_val(target_url, parameter_name))
     except ErrorException:
         return Finding(
             parameter=parameter_name, 
@@ -113,16 +122,25 @@ def run_boolean(target_url: dict, parameter_name: str, method="GET", send_fn: Ca
     for probe in builder.build_request(parameter_name):
         try:
             res_true = send_fn(probe["true_request"], method)
-            res_true_fp = FingerPrint(res_true)
+
+            res_true_fp = FingerPrint(res_true, strip_payload=get_query_val(probe["true_request"], parameter_name))
             
             res_false = send_fn(probe["false_request"], method)
-            res_false_fp = FingerPrint(res_false)
+            res_false_fp = FingerPrint(res_false, strip_payload=get_query_val(probe["false_request"], parameter_name))
             
             true_vs_baseline = comparator(res_true_fp, baseline_fp)
             false_vs_baseline = comparator(res_false_fp, baseline_fp)
             
             true_vs_false = comparator(res_true_fp, res_false_fp)
             
+             # 👇 ADD THESE THREE LINES 👇
+
+            print(f"Baseline Length: {baseline_fp.body_length}, Hash: {baseline_fp.body_hash[:8]}")
+            print(f"True Length:     {res_true_fp.body_length}, Hash: {res_true_fp.body_hash[:8]}")
+            print(f"GATE 1 (True vs Baseline):  {true_vs_baseline.outcome}")
+            print(f"GATE 2 (False vs Baseline): {false_vs_baseline.outcome}")
+            print(f"GATE 3 (True vs False):     {true_vs_false.outcome}")
+            # 👆 --------------------- 👆
 
             if (true_vs_baseline.outcome == Outcomes.SAME and 
                 false_vs_baseline.outcome == Outcomes.DIFFERENT and

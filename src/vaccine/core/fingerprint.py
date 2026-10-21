@@ -33,10 +33,19 @@ class NormalizationEngine:
     
     mime_types = ["json", "xml", "html"]
 
-    def __init__(self, body: str, content_type_header: str):
+    def __init__(self, body: str, content_type_header: str, payload_to_strip: str = None):
         if isinstance(body, bytes):
             body = body.decode("utf-8", errors="replace")
         self.body = body
+        self.payload_to_strip = payload_to_strip
+        # 👇 DO IT RIGHT HERE 👇
+        if payload_to_strip:
+            body = body.replace(payload_to_strip, "[STRIPPED]")
+            # Also strip the URL-encoded version, just in case it's reflected that way
+            import urllib.parse
+            encoded_payload = urllib.parse.quote_plus(payload_to_strip)
+            body = body.replace(encoded_payload, "[STRIPPED]")
+        # 👆 ----------------- 👆
 
         parts = content_type_header.split('/')
         self.mime_type = parts[1].lower().strip() if len(parts) > 1 else ""
@@ -153,10 +162,11 @@ class FingerPrint:
     def __repr__(self):
         return f"{self.status_code} + {self.body_length} + {self.body_hash} + {self.headers} + {self.elapsed_time}"
 
-    def __init__(self, response: HttpResponse):
+    def __init__(self, response: HttpResponse, strip_payload: str = None):
         self.status_code = response.status_code
         self.body_length = response.body_length
         self.body = response.response_content
+        self.payload_to_strip = strip_payload
         
         normalized_response_headers = {k.lower(): v for k, v in response.headers.items()}
         self.headers = {
@@ -172,7 +182,7 @@ class FingerPrint:
             content_type = "text/html"
         else:
             content_type = self.headers.get("Content-Type").split(";")[0]
-        engine = NormalizationEngine(self.body, content_type.strip())
+        engine = NormalizationEngine(self.body, content_type.strip(), self.payload_to_strip)
         return engine.normalize()
 
     def _get_hashed_body(self):

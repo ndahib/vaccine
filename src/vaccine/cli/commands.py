@@ -4,6 +4,13 @@ from vaccine.config import TERMINAL_COLORS as COLOR
 from vaccine.utils.exceptions import ErrorException
 from vaccine.core.fingerprint import FingerPrint
 from vaccine.core.comparator import comparator
+from vaccine.core.techniques.boolean import run_boolean
+
+cookies = "PHPSESSID=js3lvm0dhrrb7hsvl3tgfv1cn3; security=low"
+
+headers = {
+    "Cookie": cookies
+}
 
 def vaccine_scanner(url, output, method="GET"):
     """
@@ -23,22 +30,27 @@ def vaccine_scanner(url, output, method="GET"):
     """
     url_parser = URLParser(url)
     url_components = url_parser.vaccine_parser()
-    print(f"Parsed URL Components: {url_components}")
-    requester = HttpRequest(url_components, method=method)
-    print(f"{COLOR['INFO']} + Starting sending request to the target URL... + {COLOR['RESET']}")
+    parsed_url = URLParser(url).vaccine_parser()
 
-    # creating probe
-    probe_url = url + "'AND 1=1"
-    probe_url_components = url_parser.vaccine_parser()
-    probe_requester = HttpRequest(probe_url_components, method=method)
+    print("--- SENDING BASELINE REQUEST ---")
+    req = HttpRequest(parsed_url, method="GET", headers=headers)
+    resp = req.send_request()
+
+    print(f"Status Code: {resp.status_code}")
+    print(f"Body Length: {resp.body_length}")
+    print(f"First 500 chars of body:\n{resp.response_content[:500].decode('utf-8', errors='replace')}")
 
     try:
-        response = requester.send_request()
-        probe_response = probe_requester.send_request()
-        print("response:", response)
-        baseline_fingerprint = FingerPrint(response)
-        probe_fingerprint = FingerPrint(probe_response)
-        print("--->the result of comparison", comparator(baseline_fingerprint, probe_fingerprint))
+        finding = run_boolean(url_components, "id")
+
+        print("\n--- RESULT ---")
+        print(f"Parameter: {finding.parameter}")
+        print(f"Vulnerable: {finding.payloads is not None}")
+        if finding.payloads:
+            print(f"True Payload:  {finding.payloads.true_payload}")
+            print(f"False Payload: {finding.payloads.false_payload}")
+        else:
+            print(f"Error: {finding.error}")
     except ErrorException as e:
         print(f"{COLOR['ERROR']}{str(e)}{COLOR['RESET']}")
     except Exception as e:

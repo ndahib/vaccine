@@ -18,7 +18,7 @@ class HttpResponse:
                 f"length={self.body_length} time={self.elapsed_time}>")
 
 class HttpRequest:
-    def __init__(self, url_components, method="GET", data=None):
+    def __init__(self, url_components, method="GET", data=None, headers=None):
         self.scheme = url_components.get('scheme', 'http')
         self.hostname = url_components.get('hostname', '')
         self.port = url_components.get('port', None)
@@ -28,6 +28,7 @@ class HttpRequest:
         self.query = url_components.get('query', [])
         self.fragment = url_components.get('fragment', '')
         self.data = data
+        self.headers = headers or {}
     
     def __build_url(self):
         """
@@ -65,7 +66,7 @@ class HttpRequest:
 
         url = self.__build_url()
         try:
-            response = requests.request(method, url=url, data=self.data, timeout = 10)
+            response = requests.request(method, url=url, data=self.data, headers=self.headers, timeout = 10)
             return HttpResponse(response)
 
         except ConnectionError:
