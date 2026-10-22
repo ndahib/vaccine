@@ -5,11 +5,9 @@ from vaccine.core.techniques.boolean import run_boolean
 url = "http://127.0.0.1/vulnerabilities/sqli/?id=1&Submit=Submit#"
 parsed_url = URLParser(url).vaccine_parser()
 
-# 👇 PASTE YOUR COOKIE HERE 👇
 cookies = "PHPSESSID=js3lvm0dhrrb7hsvl3tgfv1cn3; security=low"
 headers = {"Cookie": cookies}
 
-# We create a custom sender that injects the headers
 def dvwa_sender(parsed_url, method):
     req = HttpRequest(parsed_url, method, headers=headers)
     return req.send_request()

@@ -8,6 +8,7 @@ import logging
 from typing import Optional, Any
 import xml.etree.ElementTree as ET
 from vaccine.utils.exceptions import NormalizationParseError
+import html
 logger = logging.getLogger(__name__)
 
 
@@ -33,20 +34,12 @@ class NormalizationEngine:
     
     mime_types = ["json", "xml", "html"]
 
-    def __init__(self, body: str, content_type_header: str, payload_to_strip: str = None):
+    def __init__(self, body: str, content_type_header: str, original_value: str = None, injected_payload: str = None):
         if isinstance(body, bytes):
             body = body.decode("utf-8", errors="replace")
         self.body = body
-        self.payload_to_strip = payload_to_strip
-        # 👇 DO IT RIGHT HERE 👇
-        if payload_to_strip:
-            body = body.replace(payload_to_strip, "[STRIPPED]")
-            # Also strip the URL-encoded version, just in case it's reflected that way
-            import urllib.parse
-            encoded_payload = urllib.parse.quote_plus(payload_to_strip)
-            body = body.replace(encoded_payload, "[STRIPPED]")
-        # 👆 ----------------- 👆
-
+        self.original_value = original_value
+        self.injected_payload = injected_payload
         parts = content_type_header.split('/')
         self.mime_type = parts[1].lower().strip() if len(parts) > 1 else ""
         
@@ -124,6 +117,20 @@ class NormalizationEngine:
     def _html_processor(self) -> str:
         try:
             soup = BeautifulSoup(self.body, "html.parser")
+            for script in soup(["script", "style"]):
+                script.decompose()
+
+            if self.injected_payload and self.original_value is not None:
+                for element in soup.find_all(string=True):
+                    if element.parent.name in ['script', 'style']:
+                        continue
+                    
+                    text = str(element)
+                    new_text = text.replace(self.injected_payload, self.original_value)
+                    new_text = new_text.replace(html.escape(self.injected_payload), self.original_value)
+                    
+                    if new_text != text:
+                        element.replace_with(new_text)
             for identifier in self.SAFE_RULES.keys():
                 elements = (soup.find_all(attrs={"id": identifier}) + 
                             soup.find_all(attrs={"class": identifier}) + 
@@ -133,18 +140,12 @@ class NormalizationEngine:
                         norm_val = self._should_normalize(identifier, el.string)
                         if norm_val:
                             el.string = norm_val
-                            
-            for el in soup.find_all(True):
-                for attr in list(el.attrs.keys()):
-                    val = el.attrs[attr]
-                    val_str = " ".join(val) if isinstance(val, list) else str(val)
-                    norm_val = self._should_normalize(attr, val_str)
-                    if norm_val:
-                        el.attrs[attr] = norm_val
-            return soup.encode(formatter="minimal").decode("utf-8")
+
+            text = soup.get_text(separator=' ')
+            return " ".join(text.split())
+            
         except Exception as e:
             logger.error(f"Failed parsing HTML body context due to: {e}", exc_info=True)
-            # raise NormalizationParseError("Invalid HTML structure detected") from e
             return self.body
 
     def normalize(self) -> str:
@@ -162,11 +163,12 @@ class FingerPrint:
     def __repr__(self):
         return f"{self.status_code} + {self.body_length} + {self.body_hash} + {self.headers} + {self.elapsed_time}"
 
-    def __init__(self, response: HttpResponse, strip_payload: str = None):
+    def __init__(self, response: HttpResponse, original_value: str = None, injected_payload: str = None):
         self.status_code = response.status_code
         self.body_length = response.body_length
         self.body = response.response_content
-        self.payload_to_strip = strip_payload
+        self.original_value = original_value
+        self.injected_payload = injected_payload
         
         normalized_response_headers = {k.lower(): v for k, v in response.headers.items()}
         self.headers = {
@@ -182,7 +184,7 @@ class FingerPrint:
             content_type = "text/html"
         else:
             content_type = self.headers.get("Content-Type").split(";")[0]
-        engine = NormalizationEngine(self.body, content_type.strip(), self.payload_to_strip)
+        engine = NormalizationEngine(self.body, content_type.strip(), self.original_value, self.injected_payload)
         return engine.normalize()
 
     def _get_hashed_body(self):
