@@ -16,7 +16,9 @@ def vaccine_scanner(url: str, output: str, method: str = "GET") -> None:
     try:
         url_components = URLParser(url).vaccine_parser()
 
-        target_parameters = url_component.get("query")
+        target_parameters = [item[0] for item in url_components.get("query")]
+        print("target_parameter", target_parameters)
+
         
         for param in target_parameters:
             count = 0
