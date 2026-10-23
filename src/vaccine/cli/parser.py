@@ -32,6 +32,17 @@ def parse_arguments() -> Namespace:
         default="output.txt",
         help="File path to save extracted data (default: output.txt)."
     )
+    parser.add_argument(
+        "-p", "--parameter",
+        type=str,
+        help="A parameter that can be added to request"
+    ),
+    parser.add_argument(
+        "-c", "--cookie",
+        type=str,
+        help="A cookie that can be added to headers of request"
+    ),
+
     args = parser.parse_args()
     args.url = args.url.strip()
     return args

@@ -1,57 +1,50 @@
+import logging
 from vaccine.core.parser import URLParser
-from vaccine.core.http_client import HttpRequest
-from vaccine.config import TERMINAL_COLORS as COLOR
+from vaccine.config import TERMINAL_COLORS as COLOR, MAX_CHECKS
 from vaccine.utils.exceptions import ErrorException
-from vaccine.core.fingerprint import FingerPrint
-from vaccine.core.comparator import comparator
 from vaccine.core.techniques.boolean import run_boolean
 
-cookies = "PHPSESSID=js3lvm0dhrrb7hsvl3tgfv1cn3; security=low"
+logger = logging.getLogger(__name__)
 
-headers = {
-    "Cookie": cookies
-}
-
-def vaccine_scanner(url, output, method="GET"):
+def vaccine_scanner(url: str, output: str, method: str = "GET") -> None:
     """
     Scans a web application URL for SQL injection vulnerabilities.
 
-    Parses the target URL and executes automated payload tests (Union and
-    Error-based) to detect vulnerabilities. If a vulnerability is found,
-    it extracts the database contents and saves them to an output file.
-
-    Args:
-        url (str): The target URL to scan.
-        output (str): The file path where extracted data will be saved.
-        method (str): The HTTP request method to use ('GET' or 'POST').
-
-    Returns:
-        None
+    Parses the target URL and executes automated payload tests to detect 
+    Boolean-based vulnerabilities across available parameters.
     """
-    url_parser = URLParser(url)
-    url_components = url_parser.vaccine_parser()
-    parsed_url = URLParser(url).vaccine_parser()
-
-    print("--- SENDING BASELINE REQUEST ---")
-    req = HttpRequest(parsed_url, method="GET", headers=headers)
-    resp = req.send_request()
-
-    print(f"Status Code: {resp.status_code}")
-    print(f"Body Length: {resp.body_length}")
-    print(f"First 500 chars of body:\n{resp.response_content[:500].decode('utf-8', errors='replace')}")
-
     try:
-        finding = run_boolean(url_components, "id")
+        url_components = URLParser(url).vaccine_parser()
 
-        print("\n--- RESULT ---")
-        print(f"Parameter: {finding.parameter}")
-        print(f"Vulnerable: {finding.payloads is not None}")
-        if finding.payloads:
-            print(f"True Payload:  {finding.payloads.true_payload}")
-            print(f"False Payload: {finding.payloads.false_payload}")
-        else:
-            print(f"Error: {finding.error}")
+        target_parameters = url_component.get("query")
+        
+        for param in target_parameters:
+            count = 0
+            print(f"\n{COLOR['INFO']}[*] Scanning parameter: '{param}'...{COLOR['RESET']}")
+            
+            while count < MAX_CHECKS:
+                finding = run_boolean(url_components, param)
+                
+                print("\n--- RESULT ---")
+                print(f"Parameter:  {finding.parameter}")
+                
+                is_vulnerable = finding.payloads is not None
+                print(f"Vulnerable: {is_vulnerable}")
+                
+                if is_vulnerable:
+                    print(f"True Payload:  {finding.payloads.true_payload}")
+                    print(f"False Payload: {finding.payloads.false_payload}")
+                    
+                    if output:
+                        with open(output, "a", encoding="utf-8") as f:
+                            f.write(f"Vulnerable Parameter: {param}\nTrue: {finding.payloads.true_payload}\n\n")
+                    break
+                else:
+                    print(f"Error:      {finding.error}")
+                    
+                count += 1
+
     except ErrorException as e:
-        print(f"{COLOR['ERROR']}{str(e)}{COLOR['RESET']}")
+        print(f"{COLOR['ERROR']}[!] Scanner Exception: {str(e)}{COLOR['RESET']}")
     except Exception as e:
-        print(f"{COLOR['ERROR']} {str(e)}")
+        print(f"{COLOR['ERROR']}[!] Unexpected runtime error: {str(e)}{COLOR['RESET']}")

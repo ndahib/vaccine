@@ -10,6 +10,7 @@ from importlib.metadata import version
 SUPPORTED_METHODS	: list[str] = ["GET", "POST"]
 METHODS_WITH_BODY   : list[str] = ["POST"]
 SELECTED_HEADERS    : list[str] = ["Location", "Content-Type", "Content-Encoding"]
+MAX_CHECKS          : int       = 3
 # terminal colors :
 TERMINAL_COLORS	: dict[str, str] = {
     "INFO"		: "\033[38;5;44m",      # sky blue
