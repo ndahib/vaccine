@@ -1,6 +1,6 @@
 import requests
 from requests.exceptions import ConnectionError,  InvalidURL, TooManyRedirects, Timeout
-from vaccine.config import SUPPORTED_METHODS, METHODS_WITH_BODY
+from vaccine.common_config import SUPPORTED_METHODS, METHODS_WITH_BODY
 from urllib.parse import urlunsplit, quote_plus
 from vaccine.utils.exceptions import ErrorException
     
@@ -18,17 +18,30 @@ class HttpResponse:
                 f"length={self.body_length} time={self.elapsed_time}>")
 
 class HttpRequest:
-    def __init__(self, url_components, method="GET", data=None, headers=None):
-        self.scheme = url_components.get('scheme', 'http')
-        self.hostname = url_components.get('hostname', '')
-        self.port = url_components.get('port', None)
-        self.path = url_components.get('path', '')
-        self.params = url_components.get('params', '')
+    def __init__(
+        self,
+        url_components,
+        method="GET",
+        data=None,
+        headers=None,
+        cookies=None,
+        timeout=10,
+        allow_redirects=True,
+    ):
+        self.scheme = url_components.get("scheme", "http")
+        self.hostname = url_components.get("hostname", "")
+        self.port = url_components.get("port")
+        self.path = url_components.get("path", "")
+        self.params = url_components.get("params", "")
         self.method = method
-        self.query = url_components.get('query', [])
-        self.fragment = url_components.get('fragment', '')
+        self.query = url_components.get("query", [])
+        self.fragment = url_components.get("fragment", "")
         self.data = data
         self.headers = headers or {}
+        self.cookies = cookies or {}
+        self.timeout = timeout
+        self.allow_redirects = allow_redirects
+
     
     def __build_url(self):
         """
@@ -66,7 +79,15 @@ class HttpRequest:
 
         url = self.__build_url()
         try:
-            response = requests.request(method, url=url, data=self.data, headers=self.headers, timeout = 10)
+            response = requests.request(
+                method,
+                url=url,
+                data=self.data,
+                headers=self.headers,
+                cookies=self.cookies,
+                timeout=self.timeout,
+                allow_redirects=self.allow_redirects,
+            )
             return HttpResponse(response)
 
         except ConnectionError:

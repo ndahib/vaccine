@@ -1,0 +1,4 @@
+Vulnerable Parameter: id
+True: 1' AND 1=1-- -
+False: 1' AND 1=2-- -
+

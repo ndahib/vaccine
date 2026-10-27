@@ -11,10 +11,6 @@ def replace_parameter(parsed_url: dict, parameter_name: str, new_value: str) -> 
     - Non-target parameters keep their original values.
     - If the parameter is not present, raise a clear error (or return None — your call).
     """
-    query_list = parsed_url.get("query", [])
-    parameter_exists = any(key == parameter_name for key, _ in query_list)
-    if not parameter_exists:
-        raise KeyError(f"The parameter '{parameter_name}' was not found in the URL query.")
     
     new_parsed_url = dict(parsed_url)
     new_parsed_url["query"] = [

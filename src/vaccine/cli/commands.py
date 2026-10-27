@@ -1,52 +1,83 @@
 import logging
 from vaccine.core.parser import URLParser
-from vaccine.config import TERMINAL_COLORS as COLOR, MAX_CHECKS
+from vaccine.common_config import TERMINAL_COLORS as COLOR
 from vaccine.utils.exceptions import ErrorException
 from vaccine.core.techniques.boolean import run_boolean
 
 logger = logging.getLogger(__name__)
 
-def vaccine_scanner(url: str, output: str, method: str = "GET") -> None:
+def vaccine_scanner(
+    url: str,
+    output: str,
+    context,
+    parameter: str | None = None,
+) -> None:
     """
-    Scans a web application URL for SQL injection vulnerabilities.
-
-    Parses the target URL and executes automated payload tests to detect 
-    Boolean-based vulnerabilities across available parameters.
+    Parse the target URL and scan selected query parameters
+    for boolean-based SQL injection.
     """
     try:
         url_components = URLParser(url).vaccine_parser()
+        query_parameters = url_components.get("query") or []
 
-        target_parameters = [item[0] for item in url_components.get("query")]
-        print("target_parameter", target_parameters)
+        if parameter:
+            target_parameters = [parameter]
+        else:
+            target_parameters = list(dict.fromkeys(
+                item[0] for item in query_parameters
+            ))
 
-        
+        if not target_parameters:
+            print(
+                f"{COLOR['ERROR']}[!] No query parameters to scan."
+                f"{COLOR['RESET']}"
+            )
+            return
+
+        send_fn = context.get_sender()
+
         for param in target_parameters:
-            count = 0
-            print(f"\n{COLOR['INFO']}[*] Scanning parameter: '{param}'...{COLOR['RESET']}")
-            
-            while count < MAX_CHECKS:
-                finding = run_boolean(url_components, param)
-                
-                print("\n--- RESULT ---")
-                print(f"Parameter:  {finding.parameter}")
-                
-                is_vulnerable = finding.payloads is not None
-                print(f"Vulnerable: {is_vulnerable}")
-                
-                if is_vulnerable:
-                    print(f"True Payload:  {finding.payloads.true_payload}")
-                    print(f"False Payload: {finding.payloads.false_payload}")
-                    
-                    if output:
-                        with open(output, "a", encoding="utf-8") as f:
-                            f.write(f"Vulnerable Parameter: {param}\nTrue: {finding.payloads.true_payload}\n\n")
-                    break
-                else:
-                    print(f"Error:      {finding.error}")
-                    
-                count += 1
+            print(
+                f"\n{COLOR['INFO']}[*] Scanning parameter: "
+                f"'{param}'...{COLOR['RESET']}"
+            )
 
-    except ErrorException as e:
-        print(f"{COLOR['ERROR']}[!] Scanner Exception: {str(e)}{COLOR['RESET']}")
-    except Exception as e:
-        print(f"{COLOR['ERROR']}[!] Unexpected runtime error: {str(e)}{COLOR['RESET']}")
+            finding = run_boolean(
+                target_url=url_components,
+                parameter_name=param,
+                method=context.method,
+                send_fn=send_fn,
+            )
+
+            print("\n--- RESULT ---")
+            print(f"Parameter:  {finding.parameter}")
+
+            is_vulnerable = finding.payloads is not None
+            print(f"Vulnerable: {is_vulnerable}")
+
+            if is_vulnerable:
+                print(f"True Payload:  {finding.payloads.true_payload}")
+                print(f"False Payload: {finding.payloads.false_payload}")
+
+                if output:
+                    with open(output, "a", encoding="utf-8") as file:
+                        file.write(
+                            f"Vulnerable Parameter: {param}\n"
+                            f"True: {finding.payloads.true_payload}\n"
+                            f"False: {finding.payloads.false_payload}\n\n"
+                        )
+            else:
+                print(f"Error: {finding.error}")
+
+    except ErrorException as exc:
+        logger.exception("Scanner error")
+        print(
+            f"{COLOR['ERROR']}[!] Scanner Exception: "
+            f"{exc}{COLOR['RESET']}"
+        )
+    except (OSError, ValueError) as exc:
+        logger.exception("Scanner execution error")
+        print(
+            f"{COLOR['ERROR']}[!] Scanner error: "
+            f"{exc}{COLOR['RESET']}"
+        )

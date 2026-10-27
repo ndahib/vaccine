@@ -1,47 +1,54 @@
+
 from argparse import ArgumentParser, Namespace
 from rich_argparse import RichHelpFormatter
 
-
 def parse_arguments() -> Namespace:
-    """
-    Parse command-line arguments for the vaccine scanner.
-
-    @return: Namespace object containing parsed arguments.
-    """
-    parser: ArgumentParser = ArgumentParser(
+    parser = ArgumentParser(
         description="Vaccine: A SQL Injection Scanner",
-        formatter_class=RichHelpFormatter
+        formatter_class=RichHelpFormatter,
     )
 
     parser.add_argument(
         "url",
         type=str,
-        help="Target URL to scan for SQL injection vulnerabilities."
+        help="Target URL to scan.",
     )
+
     parser.add_argument(
         "-x", "--request-method",
-        type=str,
+        type=str.upper,
         choices=["GET", "POST"],
-        default="GET",
-        help="HTTP request method to use (default: GET)."
+        default=None,
+        help="HTTP method. Overrides the config file.",
     )
 
     parser.add_argument(
         "-o", "--output",
         type=str,
         default="output.txt",
-        help="File path to save extracted data (default: output.txt)."
+        help="File path for extracted data.",
     )
+
     parser.add_argument(
         "-p", "--parameter",
         type=str,
-        help="A parameter that can be added to request"
-    ),
+        default=None,
+        help="Parameter to test. If omitted, use your parameter discovery logic.",
+    )
+
     parser.add_argument(
         "-c", "--cookie",
         type=str,
-        help="A cookie that can be added to headers of request"
-    ),
+        default=None,
+        help='Cookies, for example: "session=abc; tracking=xyz".',
+    )
+
+    parser.add_argument(
+        "--config",
+        type=str,
+        default=None,
+        help="Path to an optional TOML config file.",
+    )
 
     args = parser.parse_args()
     args.url = args.url.strip()

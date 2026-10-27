@@ -1,5 +1,5 @@
 from vaccine.core.http_client import HttpResponse
-from vaccine.config import SELECTED_HEADERS
+from vaccine.common_config import SELECTED_HEADERS
 from hashlib import sha256
 import json
 from bs4 import BeautifulSoup

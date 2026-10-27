@@ -57,13 +57,10 @@ class BooleanRequestBuilder:
                 "false_request": false_request
             }
 
-
 def default_sender(parsed_url: dict, method: str):
     """Production default transport agent execution wrapper."""
     req = HttpRequest(parsed_url, method)
     return req.send_request()
-
-
 
 @dataclass
 class PayloadPair:

@@ -1,0 +1,13 @@
+
+[request]
+method = "GET"
+timeout = 10
+follow_redirects = true
+
+[request.headers]
+User-Agent = "Vaccine/1.0"
+Accept = "text/html"
+
+[request.cookies]
+PHPSESSID = "js3lvm0dhrrb7hsvl3tgfv1cn3"
+security = "low"
