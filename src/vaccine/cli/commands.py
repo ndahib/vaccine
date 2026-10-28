@@ -1,4 +1,3 @@
-
 import logging
 
 from vaccine.core.parser import URLParser
@@ -6,6 +5,7 @@ from vaccine.common_config import TERMINAL_COLORS as COLOR
 from vaccine.utils.exceptions import ErrorException
 from vaccine.core.techniques.boolean import run_boolean
 from vaccine.core.techniques.error import run_error
+from vaccine.core.extractor import run_extractor  
 
 logger = logging.getLogger(__name__)
 
@@ -19,7 +19,8 @@ def vaccine_scanner(
 ) -> None:
     """
     Scan query parameters using boolean-based, error-based,
-    or both SQL injection techniques.
+    or both SQL injection techniques. Performs complete data extraction
+    if a vulnerability is discovered.
     """
     try:
         url_components = URLParser(url).vaccine_parser()
@@ -64,6 +65,7 @@ def vaccine_scanner(
                     f"{technique_name}{COLOR['RESET']}"
                 )
 
+                # --- PHASE 1: DETECTION ---
                 finding = runner(
                     target_url=url_components,
                     parameter_name=param,
@@ -73,15 +75,13 @@ def vaccine_scanner(
 
                 is_vulnerable = finding.payloads is not None
 
-                print("\n--- RESULT ---")
+                print("\n--- DETECTION RESULT ---")
                 print(f"Technique:  {technique_name}")
                 print(f"Parameter:  {finding.parameter}")
                 print(f"Vulnerable: {is_vulnerable}")
 
                 if is_vulnerable:
-                    print(
-                        f"Payloads: {finding.payloads}"
-                    )
+                    print(f"Payloads: {finding.payloads}")
 
                     if output:
                         with open(output, "a", encoding="utf-8") as file:
@@ -90,8 +90,27 @@ def vaccine_scanner(
                                 f"Vulnerable parameter: {param}\n"
                                 f"Payloads: {finding.payloads}\n\n"
                             )
-                else:
-                    print(f"Error: {finding.error}")
+
+                    # --- PHASE 2: EXTRACTION ---
+                    if technique_name == "boolean":
+                        print(f"\n{COLOR['INFO']}[*] Launching Data Extraction Pipeline...{COLOR['RESET']}")
+                        
+                        extracted_dump = run_extractor(
+                            target_url=url_components,
+                            parameter_name=param,
+                            method=context.method,
+                            send_fn=send_fn,
+                            finding=finding
+                        )
+                        
+                        if extracted_dump:
+                            print("\n--- EXTRACTED DATA DUMP ---")
+                            print(extracted_dump)
+                            print("---------------------------\n")
+                            
+                            if output:
+                                with open(output, "a", encoding="utf-8") as file:
+                                    file.write(f"--- EXTRACTED DATA DUMP ---\n{extracted_dump}\n\n")
 
     except ErrorException as exc:
         logger.exception("Scanner error")

@@ -45,7 +45,6 @@ def main() -> None:
         config_path=args.config,
         cli_options=cli_options,
     )
-    print("args", args)
     vaccine_scanner(
         args.url,
         args.output,
