@@ -1,20 +1,25 @@
+
 import logging
+
 from vaccine.core.parser import URLParser
 from vaccine.common_config import TERMINAL_COLORS as COLOR
 from vaccine.utils.exceptions import ErrorException
 from vaccine.core.techniques.boolean import run_boolean
+from vaccine.core.techniques.error import run_error
 
 logger = logging.getLogger(__name__)
+
 
 def vaccine_scanner(
     url: str,
     output: str,
     context,
     parameter: str | None = None,
+    technique: str | None = None,
 ) -> None:
     """
-    Parse the target URL and scan selected query parameters
-    for boolean-based SQL injection.
+    Scan query parameters using boolean-based, error-based,
+    or both SQL injection techniques.
     """
     try:
         url_components = URLParser(url).vaccine_parser()
@@ -34,6 +39,15 @@ def vaccine_scanner(
             )
             return
 
+        techniques = {
+            "boolean": run_boolean,
+            "error": run_error,
+        }
+
+        selected_techniques = (
+            [technique] if technique else list(techniques.keys())
+        )
+
         send_fn = context.get_sender()
 
         for param in target_parameters:
@@ -42,32 +56,42 @@ def vaccine_scanner(
                 f"'{param}'...{COLOR['RESET']}"
             )
 
-            finding = run_boolean(
-                target_url=url_components,
-                parameter_name=param,
-                method=context.method,
-                send_fn=send_fn,
-            )
+            for technique_name in selected_techniques:
+                runner = techniques[technique_name]
 
-            print("\n--- RESULT ---")
-            print(f"Parameter:  {finding.parameter}")
+                print(
+                    f"\n{COLOR['INFO']}[*] Technique: "
+                    f"{technique_name}{COLOR['RESET']}"
+                )
 
-            is_vulnerable = finding.payloads is not None
-            print(f"Vulnerable: {is_vulnerable}")
+                finding = runner(
+                    target_url=url_components,
+                    parameter_name=param,
+                    method=context.method,
+                    send_fn=send_fn,
+                )
 
-            if is_vulnerable:
-                print(f"True Payload:  {finding.payloads.true_payload}")
-                print(f"False Payload: {finding.payloads.false_payload}")
+                is_vulnerable = finding.payloads is not None
 
-                if output:
-                    with open(output, "a", encoding="utf-8") as file:
-                        file.write(
-                            f"Vulnerable Parameter: {param}\n"
-                            f"True: {finding.payloads.true_payload}\n"
-                            f"False: {finding.payloads.false_payload}\n\n"
-                        )
-            else:
-                print(f"Error: {finding.error}")
+                print("\n--- RESULT ---")
+                print(f"Technique:  {technique_name}")
+                print(f"Parameter:  {finding.parameter}")
+                print(f"Vulnerable: {is_vulnerable}")
+
+                if is_vulnerable:
+                    print(
+                        f"Payloads: {finding.payloads}"
+                    )
+
+                    if output:
+                        with open(output, "a", encoding="utf-8") as file:
+                            file.write(
+                                f"Technique: {technique_name}\n"
+                                f"Vulnerable parameter: {param}\n"
+                                f"Payloads: {finding.payloads}\n\n"
+                            )
+                else:
+                    print(f"Error: {finding.error}")
 
     except ErrorException as exc:
         logger.exception("Scanner error")

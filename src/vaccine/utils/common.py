@@ -14,3 +14,12 @@ class ComparisonResult:
     baseline_fp: Optional[FingerPrint]
     probe_fp: Optional[FingerPrint]
     observed_differences: List[str] = field(default_factory=list)
+
+@dataclass
+class Finding:
+    """Describes the target parameter, exact payloads, multi-gate evidence, and error telemetry."""
+    parameter: str
+    payloads: PayloadPair | None
+    evidence: BooleanEvidence | None
+    technique_name: str
+    error: str | None = None

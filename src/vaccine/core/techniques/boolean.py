@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import Generator, List, Tuple, Callable
 from vaccine.core.injector import replace_parameter
-from vaccine.utils.common import Outcomes, ComparisonResult
+from vaccine.utils.common import Outcomes, ComparisonResult, Finding
 from vaccine.core.http_client import HttpRequest
 from vaccine.core.fingerprint import FingerPrint
 from vaccine.core.comparator import comparator
@@ -75,14 +75,6 @@ class BooleanEvidence:
     false_vs_baseline: ComparisonResult
     true_vs_false: ComparisonResult
 
-@dataclass
-class Finding:
-    """Describes the target parameter, exact payloads, multi-gate evidence, and error telemetry."""
-    parameter: str
-    payloads: PayloadPair | None
-    evidence: BooleanEvidence | None
-    technique_name: str
-    error: str | None = None
 
 # =============================================================================
 # Helper Function

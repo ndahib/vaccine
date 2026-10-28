@@ -50,6 +50,19 @@ def parse_arguments() -> Namespace:
         help="Path to an optional TOML config file.",
     )
 
+    
+    parser.add_argument(
+        "-t", "--technique",
+        type=str.lower,
+        choices=["boolean", "error"],
+        default=None,
+        help=(
+            "SQL injection technique to use: boolean or error. "
+            "If omitted, both techniques are run."
+        ),
+    )
+
+
     args = parser.parse_args()
     args.url = args.url.strip()
     return args

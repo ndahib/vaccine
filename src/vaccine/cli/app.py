@@ -51,6 +51,7 @@ def main() -> None:
         args.output,
         context=context,
         parameter=args.parameter,
+        technique=args.technique,
     )
 
 
