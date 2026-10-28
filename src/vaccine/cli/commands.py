@@ -19,8 +19,8 @@ def vaccine_scanner(
 ) -> None:
     """
     Scan query parameters using boolean-based, error-based,
-    or both SQL injection techniques. Performs complete data extraction
-    if a vulnerability is discovered.
+    or both SQL injection techniques. Performs complete polymorphic data extraction
+    if any vulnerability is discovered.
     """
     try:
         url_components = URLParser(url).vaccine_parser()
@@ -41,13 +41,18 @@ def vaccine_scanner(
             return
 
         techniques = {
-            "boolean": run_boolean,
             "error": run_error,
+            "boolean": run_boolean,
         }
 
-        selected_techniques = (
-            [technique] if technique else list(techniques.keys())
-        )
+        if technique:
+            selected_techniques = [technique] if technique in techniques else []
+        else:
+            selected_techniques = list(techniques.keys())
+
+        if not selected_techniques:
+            print(f"{COLOR['ERROR']}[!] Specified technique '{technique}' is not supported.{COLOR['RESET']}")
+            return
 
         send_fn = context.get_sender()
 
@@ -65,7 +70,7 @@ def vaccine_scanner(
                     f"{technique_name}{COLOR['RESET']}"
                 )
 
-                # --- PHASE 1: DETECTION ---
+   
                 finding = runner(
                     target_url=url_components,
                     parameter_name=param,
@@ -91,26 +96,30 @@ def vaccine_scanner(
                                 f"Payloads: {finding.payloads}\n\n"
                             )
 
-                    # --- PHASE 2: EXTRACTION ---
-                    if technique_name == "boolean":
-                        print(f"\n{COLOR['INFO']}[*] Launching Data Extraction Pipeline...{COLOR['RESET']}")
+                    print(f"\n{COLOR['INFO']}[*] Launching Data Extraction Pipeline ({technique_name})...{COLOR['RESET']}")
+                    
+                    extracted_dump = run_extractor(
+                        target_url=url_components,
+                        parameter_name=param,
+                        method=context.method,
+                        send_fn=send_fn,
+                        finding=finding
+                    )
+                    
+                    if extracted_dump:
+                        print("\n--- EXTRACTED DATA DUMP ---")
+                        print(extracted_dump)
+                        print("---------------------------\n")
                         
-                        extracted_dump = run_extractor(
-                            target_url=url_components,
-                            parameter_name=param,
-                            method=context.method,
-                            send_fn=send_fn,
-                            finding=finding
-                        )
-                        
-                        if extracted_dump:
-                            print("\n--- EXTRACTED DATA DUMP ---")
-                            print(extracted_dump)
-                            print("---------------------------\n")
-                            
-                            if output:
-                                with open(output, "a", encoding="utf-8") as file:
-                                    file.write(f"--- EXTRACTED DATA DUMP ---\n{extracted_dump}\n\n")
+                        if output:
+                            with open(output, "a", encoding="utf-8") as file:
+                                file.write(f"--- EXTRACTED DATA DUMP ({technique_name}) ---\n{extracted_dump}\n\n")
+
+                    print(f"{COLOR['INFO']}[+] Parameter '{param}' successfully exploited. Skipping remaining techniques.{COLOR['RESET']}")
+                    break
+                else:
+                    if hasattr(finding, 'error') and finding.error:
+                        print(f"Error: {finding.error}")
 
     except ErrorException as exc:
         logger.exception("Scanner error")
