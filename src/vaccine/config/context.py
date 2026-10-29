@@ -11,12 +11,14 @@ class ScanContext:
     follow_redirects: bool = True
     headers: dict[str, str] = field(default_factory=dict)
     cookies: dict[str, str] = field(default_factory=dict)
+    data: list[tuple[str, str]] | None = None
 
     def get_sender(self) -> Callable:
         def sender(parsed_url: dict, method: str | None = None):
             request = HttpRequest(
                 parsed_url,
-                method or self.method,
+                method=method or self.method,
+                data=self.data,
                 headers=self.headers,
                 cookies=self.cookies,
                 timeout=self.timeout,

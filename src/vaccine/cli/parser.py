@@ -59,10 +59,30 @@ def parse_arguments() -> Namespace:
         help=(
             "SQL injection technique to use: boolean or error. "
             "If omitted, both techniques are run."
-        ),
+        )
+    )
+    parser.add_argument(
+        "-X", "--method",
+        type=str.upper,
+        choices=["GET", "POST"],
+        default="GET",
+        help="HTTP method: GET or POST (default: GET).",
     )
 
+    parser.add_argument(
+        "-d", "--data",
+        type=str,
+        default=None,
+        help='POST form data, e.g. "username=test&password=123".',
+    )
 
     args = parser.parse_args()
+
+    if args.method == "POST" and args.data is None:
+        parser.error("--method POST requires --data to be specified.")
+
+    if args.method == "GET" and args.data is not None:
+        parser.error("--data can only be used with --method POST.")
+
     args.url = args.url.strip()
     return args

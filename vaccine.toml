@@ -1,8 +1,9 @@
 
 [request]
-method = "GET"
+method = "POST"
 timeout = 10
 follow_redirects = true
+data = "username=alice&role=user"
 
 [request.headers]
 User-Agent = "Vaccine/1.0"

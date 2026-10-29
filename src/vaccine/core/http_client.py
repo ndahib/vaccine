@@ -62,8 +62,7 @@ class HttpRequest:
         
         query_str = "&".join(query_parts)
         return urlunsplit((self.scheme, netloc, self.path, query_str, self.fragment))
-
-
+    
     def send_request(self):
         """
         Sends an HTTP request to the constructed URL using the specified method.
@@ -87,6 +86,7 @@ class HttpRequest:
                 cookies=self.cookies,
                 timeout=self.timeout,
                 allow_redirects=self.allow_redirects,
+                data=self.data
             )
             return HttpResponse(response)
 

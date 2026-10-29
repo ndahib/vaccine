@@ -32,6 +32,7 @@ def vaccine_scanner(
             target_parameters = list(dict.fromkeys(
                 item[0] for item in query_parameters
             ))
+        
 
         if not target_parameters:
             print(
