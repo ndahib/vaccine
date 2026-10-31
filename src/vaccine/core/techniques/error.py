@@ -1,8 +1,6 @@
-
 import logging
 import re
 from typing import Any, Callable, Generator
-
 from vaccine.core.injector import replace_parameter
 from vaccine.core.fingerprint import FingerPrint
 from vaccine.core.comparator import comparator
@@ -10,7 +8,6 @@ from vaccine.utils.common import Outcomes, Finding
 from vaccine.utils.exceptions import ErrorException
 
 logger = logging.getLogger(__name__)
-
 
 DBMS_ERROR_PATTERNS = {
     "mysql": re.compile(
@@ -52,7 +49,7 @@ DBMS_ERROR_PATTERNS = {
 
 
 class ErrorRequestBuilder:
-    """Build controlled syntax probes for a selected query parameter."""
+    """Build controlled syntax probes for a selected query or POST parameter."""
 
     TEMPLATES = (
         "{value}'",
@@ -61,14 +58,22 @@ class ErrorRequestBuilder:
         '{value}"',
     )
 
-    def __init__(self, parsed_url: dict):
+    def __init__(self, parsed_url: dict, method: str = "GET", data: list[tuple[str, str]] | None = None):
         self.parsed_url = parsed_url
+        self.method = method.upper()
+        self.data = data or []
 
     def get_original_value(self, parameter_name: str) -> str:
-        for key, value in self.parsed_url.get("query", []):
+        """Extracts the target parameter value from either the POST data or URL query."""
+        source_list = self.data if self.method == "POST" else self.parsed_url.get("query", [])
+        for key, value in source_list:
             if key == parameter_name:
                 return "" if value is None else str(value)
         return ""
+
+    def _replace_data_parameter(self, parameter_name: str, new_value: str) -> list[tuple[str, str]]:
+        """Helper to swap a parameter value inside a POST body parameter tuple list."""
+        return [(k, new_value) if k == parameter_name else (k, v) for k, v in self.data]
 
     def build_request(
         self, parameter_name: str
@@ -78,15 +83,24 @@ class ErrorRequestBuilder:
         for template in self.TEMPLATES:
             probe_value = template.format(value=original_value)
 
-            yield {
-                "template": template,
-                "probe_val": probe_value,
-                "probe_request": replace_parameter(
-                    self.parsed_url,
-                    parameter_name,
-                    probe_value,
-                ),
-            }
+            if self.method == "POST":
+                yield {
+                    "template": template,
+                    "probe_val": probe_value,
+                    "probe_request": self.parsed_url,
+                    "probe_data": self._replace_data_parameter(parameter_name, probe_value)
+                }
+            else:
+                yield {
+                    "template": template,
+                    "probe_val": probe_value,
+                    "probe_request": replace_parameter(
+                        self.parsed_url,
+                        parameter_name,
+                        probe_value,
+                    ),
+                    "probe_data": None
+                }
 
 
 def _response_text(response: Any) -> str:
@@ -117,30 +131,38 @@ def run_error(
     method: str = "GET",
     send_fn: Callable | None = None,
 ) -> Finding:
-    """
-    Detect error-based SQL injection using a baseline and syntax probes.
-
-    A changed status code or response fingerprint alone is not considered
-    sufficient evidence of SQL injection.
-    """
+    """Detect error-based SQL injection using a baseline and syntax probes."""
     if send_fn is None:
         raise ValueError("A valid request sending function is required.")
 
-    builder = ErrorRequestBuilder(target_url)
+    # Recover context data automatically if send_fn has a bound self reference
+    context_data = None
+    if hasattr(send_fn, 'self') and hasattr(send_fn.self, 'data'):
+        context_data = send_fn.self.data
+    elif hasattr(send_fn, '__self__') and hasattr(send_fn.__self__, 'data'):
+        context_data = send_fn.__self__.data
 
-    query_parameters = target_url.get("query") or []
-    if not any(key == parameter_name for key, _ in query_parameters):
+    method = method.upper()
+    builder = ErrorRequestBuilder(target_url, method=method, data=context_data)
+
+    # CRUCIAL FIX: Default to [] if context_data is None to prevent the TypeError
+    if method == "POST":
+        source_parameters = context_data if context_data is not None else []
+    else:
+        source_parameters = target_url.get("query") or []
+
+    if not any(key == parameter_name for key, _ in source_parameters):
         return Finding(
             parameter=parameter_name,
             payloads=None,
-            evidence={"reason": "parameter not found in query"},
+            evidence={"reason": f"parameter '{parameter_name}' not found in context {method} data"},
             technique_name="error",
         )
 
     original_value = builder.get_original_value(parameter_name)
 
     try:
-        baseline_response = send_fn(target_url, method)
+        baseline_response = send_fn(target_url, method=method, data=context_data)
         baseline_fp = FingerPrint(baseline_response)
         baseline_body = _response_text(baseline_response)
         baseline_errors = _find_db_errors(baseline_body)
@@ -160,7 +182,7 @@ def run_error(
 
     for probe in builder.build_request(parameter_name):
         try:
-            probe_response = send_fn(probe["probe_request"], method)
+            probe_response = send_fn(probe["probe_request"], method=method, data=probe["probe_data"])
 
             probe_fp = FingerPrint(
                 probe_response,

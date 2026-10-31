@@ -39,6 +39,9 @@ def load_scan_context(
             return config[name]
         return getattr(defaults, name)
 
+    raw_method = setting("method")
+    method = str(raw_method).upper() if raw_method else "GET"
+
     headers = {
         **config.get("headers", {}),
         **(cli.get("headers") or {}),
@@ -62,8 +65,6 @@ def load_scan_context(
         )
     else:
         data = defaults.data
-
-    method = setting("method").upper()
 
     if method not in {"GET", "POST"}:
         raise ErrorException("HTTP method must be GET or POST.")

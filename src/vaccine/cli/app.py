@@ -50,7 +50,7 @@ def main() -> None:
     args = parse_arguments()
 
     cli_options = {
-        "method": args.request_method,
+        "method": args.method,
         "cookies": parse_cookie_string(args.cookie),
         "data": parse_post_data(args.data),
     }

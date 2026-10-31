@@ -1,4 +1,3 @@
-
 from argparse import ArgumentParser, Namespace
 from rich_argparse import RichHelpFormatter
 
@@ -15,11 +14,11 @@ def parse_arguments() -> Namespace:
     )
 
     parser.add_argument(
-        "-x", "--request-method",
+        "-X", "-x", "--method",
         type=str.upper,
         choices=["GET", "POST"],
-        default=None,
-        help="HTTP method. Overrides the config file.",
+        default="GET",
+        help="HTTP method to use (GET or POST). Overrides the config file.",
     )
 
     parser.add_argument(
@@ -49,8 +48,6 @@ def parse_arguments() -> Namespace:
         default=None,
         help="Path to an optional TOML config file.",
     )
-
-    
     parser.add_argument(
         "-t", "--technique",
         type=str.lower,
@@ -60,13 +57,6 @@ def parse_arguments() -> Namespace:
             "SQL injection technique to use: boolean or error. "
             "If omitted, both techniques are run."
         )
-    )
-    parser.add_argument(
-        "-X", "--method",
-        type=str.upper,
-        choices=["GET", "POST"],
-        default="GET",
-        help="HTTP method: GET or POST (default: GET).",
     )
 
     parser.add_argument(

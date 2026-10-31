@@ -77,6 +77,10 @@ class HttpRequest:
             raise ErrorException(f"Missing payload: {METHODS_WITH_BODY} require a payload as body.")
 
         url = self.__build_url()
+        print(f"[DEBUG] Sending {method} to URL: {url}")  # 👈 Add this
+        print(f"[DEBUG] Data: {self.data}")                    # 👈 Add this
+        print(f"[DEBUG] Headers: {self.headers}")              # 👈 Add this
+        print(f"[DEBUG] Cookies: {self.cookies}")              # 👈 Add this
         try:
             response = requests.request(
                 method,
@@ -86,7 +90,6 @@ class HttpRequest:
                 cookies=self.cookies,
                 timeout=self.timeout,
                 allow_redirects=self.allow_redirects,
-                data=self.data
             )
             return HttpResponse(response)
 

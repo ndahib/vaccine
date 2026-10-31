@@ -14,11 +14,13 @@ class ScanContext:
     data: list[tuple[str, str]] | None = None
 
     def get_sender(self) -> Callable:
-        def sender(parsed_url: dict, method: str | None = None):
+        def sender(parsed_url: dict, method: str | None = None, data: list[tuple[str, str]] | None = None):
+            current_method = (method or self.method).upper()
+            actual_data = data if data is not None else (self.data if current_method == "POST" else None)
             request = HttpRequest(
                 parsed_url,
-                method=method or self.method,
-                data=self.data,
+                method=current_method,
+                data=actual_data,
                 headers=self.headers,
                 cookies=self.cookies,
                 timeout=self.timeout,
@@ -27,3 +29,4 @@ class ScanContext:
             return request.send_request()
 
         return sender
+
